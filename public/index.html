@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Medical Social Services</title>
+<style>
+  :root{
+    --bg: #f3f6fb;
+    --card: #ffffff;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --success: #16a34a;
+    --danger: #ef4444;
+  }
+  body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; background: var(--bg); padding: 32px; color: #0f172a; }
+  .container { max-width: 980px; margin: 0 auto; }
+  .card { background: var(--card); border-radius: 12px; box-shadow: 0 6px 18px rgba(15,23,42,0.06); padding: 24px; }
+  h1 { margin: 0 0 12px 0; font-size: 20px; color: #0f172a; }
+  .controls { display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom:18px; }
+  .inputs { display:flex; gap:8px; align-items:center; }
+  input { padding:10px 12px; border-radius:8px; border:1px solid #e6e9ef; background: #fbfdff; min-width:180px; }
+  .actions { display:flex; gap:8px; }
+  .btn { padding:10px 14px; font-weight:600; border-radius:8px; border:none; cursor:pointer; color:white; }
+  .btn:active { transform: translateY(1px); }
+  .class-a { background: #059669; }
+  .class-b { background: var(--accent); }
+  .class-c { background: #f97316; }
+  .hoa { background: var(--danger); }
+  .export { background: linear-gradient(90deg,#2563eb,#7c3aed); }
+  .small { padding:6px 8px; font-size:13px; border-radius:6px; }
+  table { width:100%; border-collapse:collapse; margin-top:16px; background:transparent; }
+  thead th{ text-align:left; padding:12px 10px; color:var(--muted); font-size:13px; }
+  tbody td{ padding:12px 10px; border-top:1px solid #eef2f7; }
+  tbody tr:nth-child(even){ background: #fff; }
+  .right { text-align:right; }
+  .muted { color:var(--muted); font-size:13px; }
+  .row-remove { background:transparent; border:none; color:var(--danger); cursor:pointer; font-weight:700; }
+  .toolbar { display:flex; gap:8px; align-items:center; }
+  .status { font-size:13px; color:var(--muted); margin-left:8px; }
+  @media (max-width:760px){ .inputs{ flex-direction:column; align-items:stretch } .controls{ flex-direction:column; align-items:stretch } }
+</style>
+</head>
+<body>
+
+
+<div class="container">
+  <div class="card">
+    <div class="controls">
+      <div>
+        <h1>Medical Social Services</h1>
+        <div class="muted">Quickly add patients and export a clean spreadsheet.</div>
+      </div>
+      <div class="toolbar">
+        <button class="small" id="clearSaved">Clear saved data</button>
+        <div class="status" id="saveStatus">Not saved</div>
+      </div>
+    </div>
+
+    <div class="inputs">
+      <input type="text" id="fullName" placeholder="Patient Full Name" required>
+      <input type="text" id="idNumber" placeholder="Patient Valid ID Number" required>
+      <input type="number" id="totalBill" placeholder="Total Bill" required>
+      <div class="actions">
+        <button class="btn class-a" onclick="addToList('Class A')">Class A</button>
+        <button class="btn class-b" onclick="addToList('Class B')">Class B</button>
+        <button class="btn class-c" onclick="addToList('Class C')">Class C</button>
+        <button class="btn hoa" onclick="addToList('HOA')">HOA</button>
+      </div>
+    </div>
+
+<table id="classList">
+      <table id="classList">
+        <thead>
+          <tr>
+            <th style="width:40px">#</th>
+            <th>Patient Full Name</th>
+            <th>Patient Valid ID Number</th>
+            <th>Total Bill</th>
+            <th>Class Selected</th>
+            <th>Timestamp</th>
+            <th style="width:80px" class="right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        </tbody>
+      </table>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:18px;">
+        <div class="muted">Rows are saved automatically.</div>
+        <div>
+          <button class="btn export" onclick="exportExcel()">Export to Excel</button>
+        </div>
+      </div>
+  </div>
+</div>
+
+<script>
+let counter = 1;
+
+// Local storage keys
+const STORAGE_KEY = 'mss_app_state_v1';
+
+// Save current state (counter and table rows) to localStorage
+function saveState() {
+  const rows = document.querySelectorAll('#classList tbody tr');
+  const data = Array.from(rows).map(row => {
+    const cells = row.querySelectorAll('td');
+    return {
+      counter: cells[0].innerText,
+      fullName: cells[1].innerText,
+      idNumber: cells[2].innerText,
+      totalBill: cells[3].innerText,
+      className: cells[4].innerText,
+      timestamp: cells[5].innerText
+    };
+  });
+
+  const state = { counter, data };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const status = document.getElementById('saveStatus');
+    if (status) status.innerText = 'Saved';
+  } catch (e) {
+    console.warn('Could not save state to localStorage', e);
+  }
+}
+
+// Load state from localStorage and populate the table
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const state = JSON.parse(raw);
+    if (!state) return;
+
+    counter = state.counter || 1;
+    const tableBody = document.querySelector('#classList tbody');
+    tableBody.innerHTML = '';
+    (state.data || []).forEach(item => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${item.counter}</td>
+        <td>${item.fullName}</td>
+        <td>${item.idNumber}</td>
+        <td>${item.totalBill}</td>
+        <td>${item.className}</td>
+        <td>${item.timestamp}</td>
+        <td class="right"><button class="row-remove" data-index="${item.counter}">Remove</button></td>
+      `;
+      tableBody.appendChild(row);
+    });
+  } catch (e) {
+    console.warn('Could not load state from localStorage', e);
+  }
+}
+
+function addToList(className) {
+  const fullName = document.getElementById('fullName').value.trim();
+  const idNumber = document.getElementById('idNumber').value.trim();
+  const totalBill = document.getElementById('totalBill').value.trim();
+
+  if (!fullName || !idNumber || !totalBill) {
+    alert("Please fill all fields before selecting a class.");
+    return;
+  }
+
+  const tableBody = document.querySelector("#classList tbody");
+  const timestamp = new Date().toLocaleString();
+
+  const row = document.createElement("tr");
+  row.innerHTML = `
+    <td>${counter}</td>
+    <td>${fullName}</td>
+    <td>${idNumber}</td>
+    <td>${totalBill}</td>
+    <td>${className}</td>
+    <td>${timestamp}</td>
+  `;
+  tableBody.appendChild(row);
+  counter++;
+
+  // Save after adding
+  saveState();
+
+  // attach remove handler for this row
+  attachRemoveHandlers();
+
+  // Clear input fields
+  document.getElementById('fullName').value = '';
+  document.getElementById('idNumber').value = '';
+  document.getElementById('totalBill').value = '';
+}
+
+function exportExcel() {
+  const rows = document.querySelectorAll("#classList tbody tr");
+  const data = Array.from(rows).map(row => {
+    const cells = row.querySelectorAll("td");
+    return {
+      counter: cells[0].innerText,
+      fullName: cells[1].innerText,
+      idNumber: cells[2].innerText,
+      totalBill: cells[3].innerText,
+      className: cells[4].innerText,
+      timestamp: cells[5].innerText
+    };
+  });
+
+  fetch('/export', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data })
+  })
+  .then(res => res.blob())
+  .then(blob => {
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'medical_social_services.xlsx';
+    a.click();
+    a.remove();
+  });
+}
+
+// Attach click handlers to any remove buttons and reindex rows after removal
+function attachRemoveHandlers(){
+  document.querySelectorAll('.row-remove').forEach(btn => {
+    if (btn.dataset.bound) return; // avoid duplicate binding
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', (e) => {
+      const tr = e.target.closest('tr');
+      if (!tr) return;
+      tr.remove();
+      // reindex rows
+      reindexRows();
+      saveState();
+    });
+  });
+}
+
+function reindexRows(){
+  const rows = document.querySelectorAll('#classList tbody tr');
+  let i = 1;
+  rows.forEach(r => {
+    const cell = r.querySelector('td');
+    if (cell) cell.innerText = i++;
+  });
+  counter = i;
+}
+
+// Autosave inputs so partial input isn't lost
+['fullName', 'idNumber', 'totalBill'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    try {
+      // Save current inputs separately so they can be restored
+      const inputs = {
+        fullName: document.getElementById('fullName').value,
+        idNumber: document.getElementById('idNumber').value,
+        totalBill: document.getElementById('totalBill').value
+      };
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const state = raw ? JSON.parse(raw) : { counter: 1, data: [] };
+      state.inputs = inputs;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn('Could not autosave inputs', e);
+    }
+  });
+});
+
+// Restore inputs if present
+function restoreInputs() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const state = JSON.parse(raw);
+    if (state && state.inputs) {
+      document.getElementById('fullName').value = state.inputs.fullName || '';
+      document.getElementById('idNumber').value = state.inputs.idNumber || '';
+      document.getElementById('totalBill').value = state.inputs.totalBill || '';
+    }
+  } catch (e) {
+    console.warn('Could not restore inputs', e);
+  }
+}
+
+// Load saved state when the page loads
+window.addEventListener('DOMContentLoaded', () => {
+  loadState();
+  restoreInputs();
+  attachRemoveHandlers();
+
+  // clear saved data button
+  const clearBtn = document.getElementById('clearSaved');
+  if (clearBtn) clearBtn.addEventListener('click', () => {
+    if (!confirm('Clear saved data? This cannot be undone.')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    document.querySelector('#classList tbody').innerHTML = '';
+    counter = 1;
+    const status = document.getElementById('saveStatus');
+    if (status) status.innerText = 'Cleared';
+  });
+});
+</script>
+
+</body>
+</html>
